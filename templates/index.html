@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DrugCheck — Interaction Checker</title>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#f7f8fc;--white:#ffffff;--surface:#f0f2f8;--surface2:#e8ebf4;
+  --border:rgba(60,80,140,0.1);--border2:rgba(60,80,140,0.18);
+  --ink:#1a1f36;--ink2:#4a5275;--ink3:#8891b0;
+  --contra:#c0392b;--contra-bg:#fdf2f2;--contra-border:#f1c0bc;
+  --major:#c0392b;--major-bg:#fff3f0;--major-border:#f5c6c0;
+  --moderate:#d97706;--moderate-bg:#fffbeb;--moderate-border:#fcd97d;
+  --minor:#059669;--minor-bg:#f0fdf6;--minor-border:#a7f3d0;
+  --safe:#059669;--caution:#d97706;--avoid:#c0392b;
+  --blue:#2563eb;--blue-bg:#eff6ff;
+  --mono:'JetBrains Mono',monospace;--sans:'Sora',sans-serif;
+  --r:8px;--rl:12px;
+}
+html{-webkit-font-smoothing:antialiased}
+body{background:var(--bg);color:var(--ink);font-family:var(--sans);min-height:100vh}
+
+header{
+  height:56px;display:flex;align-items:center;justify-content:space-between;
+  padding:0 1.75rem;border-bottom:1px solid var(--border);background:var(--white);
+  position:sticky;top:0;z-index:100;box-shadow:0 1px 0 var(--border)
+}
+.logo{display:flex;align-items:center;gap:10px}
+.logo-pill{background:var(--blue);color:white;font-family:var(--mono);
+  font-size:12px;font-weight:500;padding:4px 10px;border-radius:6px;letter-spacing:0.02em}
+.logo-text{font-size:14px;font-weight:500;color:var(--ink2)}
+.header-note{font-size:11px;color:var(--ink3);border:1px solid var(--border2);
+  border-radius:20px;padding:3px 10px}
+
+main{max-width:860px;margin:0 auto;padding:2.5rem 1.5rem 6rem}
+
+.page-title{font-size:26px;font-weight:600;color:var(--ink);
+  letter-spacing:-0.03em;margin-bottom:6px;animation:up .5s ease both}
+.page-sub{font-size:14px;color:var(--ink2);font-weight:300;
+  margin-bottom:2rem;line-height:1.6;animation:up .5s ease .05s both}
+
+.input-zone{background:var(--white);border:1px solid var(--border);
+  border-radius:var(--rl);padding:1.5rem;margin-bottom:1.5rem;
+  animation:up .5s ease .1s both}
+.zone-label{font-family:var(--mono);font-size:10px;color:var(--ink3);
+  letter-spacing:0.08em;text-transform:uppercase;margin-bottom:12px}
+
+.drug-inputs{display:flex;flex-direction:column;gap:8px;margin-bottom:14px}
+.drug-row{display:flex;gap:8px;align-items:center}
+.drug-input{flex:1;height:40px;background:var(--bg);border:1px solid var(--border);
+  border-radius:var(--r);padding:0 12px;font-family:var(--sans);font-size:13px;
+  color:var(--ink);outline:none;transition:border-color .15s;font-weight:400}
+.drug-input::placeholder{color:var(--ink3)}
+.drug-input:focus{border-color:var(--blue);background:var(--white)}
+.remove-btn{width:28px;height:28px;border-radius:6px;background:var(--surface2);
+  border:none;cursor:pointer;color:var(--ink3);font-size:16px;
+  display:flex;align-items:center;justify-content:center;transition:all .12s;flex-shrink:0}
+.remove-btn:hover{background:var(--contra-bg);color:var(--contra)}
+
+.zone-actions{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+.add-drug-btn{font-size:12px;color:var(--blue);background:var(--blue-bg);
+  border:1px solid rgba(37,99,235,0.2);border-radius:6px;padding:6px 12px;
+  cursor:pointer;font-family:var(--sans);font-weight:500;transition:all .12s}
+.add-drug-btn:hover{background:#dbeafe}
+
+.presets-row{display:flex;gap:5px;flex-wrap:wrap}
+.preset-btn{font-size:11px;color:var(--ink2);background:var(--surface);
+  border:1px solid var(--border);border-radius:20px;padding:4px 10px;
+  cursor:pointer;font-family:var(--sans);transition:all .12s}
+.preset-btn:hover{background:var(--surface2);border-color:var(--border2)}
+
+.check-btn{height:42px;padding:0 24px;background:var(--ink);color:white;
+  border:none;border-radius:var(--r);font-family:var(--sans);font-size:13px;
+  font-weight:500;cursor:pointer;transition:all .15s;display:flex;
+  align-items:center;gap:8px;white-space:nowrap}
+.check-btn:hover{background:#2d3561}
+.check-btn:active{transform:scale(.98)}
+.check-btn:disabled{background:var(--ink3);cursor:not-allowed;transform:none}
+
+.loading{display:none;text-align:center;padding:3rem;
+  background:var(--white);border:1px solid var(--border);border-radius:var(--rl);margin-bottom:1.5rem}
+.loading.show{display:block}
+.spinner{width:36px;height:36px;border:2px solid var(--border2);
+  border-top-color:var(--blue);border-radius:50%;animation:spin 1s linear infinite;
+  margin:0 auto 12px}
+@keyframes spin{to{transform:rotate(360deg)}}
+.loading p{font-size:13px;color:var(--ink2);font-weight:300}
+
+.results{display:none;animation:up .4s ease both}
+.results.show{display:block}
+
+.safety-banner{border-radius:var(--rl);padding:1.25rem 1.5rem;margin-bottom:14px;
+  display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.sb-safe{background:var(--minor-bg);border:1px solid var(--minor-border)}
+.sb-caution{background:var(--moderate-bg);border:1px solid var(--moderate-border)}
+.sb-avoid{background:var(--contra-bg);border:1px solid var(--contra-border)}
+
+.safety-icon{width:40px;height:40px;border-radius:50%;display:flex;
+  align-items:center;justify-content:center;flex-shrink:0}
+.si-safe{background:rgba(5,150,105,0.15)}
+.si-caution{background:rgba(217,119,6,0.15)}
+.si-avoid{background:rgba(192,57,43,0.15)}
+
+.safety-main{flex:1}
+.safety-verdict{font-size:16px;font-weight:600;margin-bottom:3px}
+.safety-safe .safety-verdict{color:var(--safe)}
+.safety-caution .safety-verdict{color:var(--caution)}
+.safety-avoid .safety-verdict{color:var(--avoid)}
+.safety-summary{font-size:13px;color:var(--ink2);font-weight:300;line-height:1.6}
+
+.section-title{font-family:var(--mono);font-size:10px;color:var(--ink3);
+  letter-spacing:0.08em;text-transform:uppercase;margin:1.25rem 0 10px;
+  display:flex;align-items:center;gap:8px}
+.section-title::after{content:'';flex:1;height:1px;background:var(--border)}
+
+.drug-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));
+  gap:10px;margin-bottom:4px}
+.drug-card{background:var(--white);border:1px solid var(--border);
+  border-radius:var(--r);padding:.9rem}
+.dc-name{font-weight:600;font-size:14px;color:var(--ink);margin-bottom:2px}
+.dc-class{font-size:11px;color:var(--ink2);margin-bottom:8px;font-weight:300}
+.dc-edl{display:inline-block;font-size:10px;font-weight:500;padding:2px 7px;
+  border-radius:20px;margin-bottom:8px}
+.edl-yes{background:var(--minor-bg);color:var(--safe);border:1px solid var(--minor-border)}
+.edl-no{background:var(--surface);color:var(--ink3);border:1px solid var(--border)}
+.dc-uses{list-style:none;padding:0}
+.dc-uses li{font-size:11px;color:var(--ink2);padding:2px 0;
+  display:flex;gap:5px;align-items:flex-start;font-weight:300}
+.dc-uses li::before{content:'·';color:var(--ink3);flex-shrink:0}
+.dc-monitoring{font-size:11px;color:var(--ink3);margin-top:6px;font-style:italic}
+
+.interaction-card{background:var(--white);border:1px solid var(--border);
+  border-radius:var(--r);padding:1rem 1.1rem;margin-bottom:10px;
+  border-left:3px solid transparent}
+.ic-contraindicated{border-left-color:var(--contra)}
+.ic-major{border-left-color:var(--major)}
+.ic-moderate{border-left-color:var(--moderate)}
+.ic-minor{border-left-color:var(--minor)}
+
+.ic-header{display:flex;align-items:center;gap:10px;margin-bottom:8px;flex-wrap:wrap}
+.drugs-label{font-weight:600;font-size:14px;color:var(--ink)}
+.drugs-sep{color:var(--ink3);font-size:13px}
+.severity-badge{font-family:var(--mono);font-size:9px;font-weight:500;
+  padding:2px 8px;border-radius:4px;letter-spacing:0.06em;text-transform:uppercase}
+.sb-contra{background:var(--contra-bg);color:var(--contra);border:1px solid var(--contra-border)}
+.sb-major{background:var(--major-bg);color:var(--major);border:1px solid var(--major-border)}
+.sb-moderate{background:var(--moderate-bg);color:var(--moderate);border:1px solid var(--moderate-border)}
+.sb-minor{background:var(--minor-bg);color:var(--minor);border:1px solid var(--minor-border)}
+
+.ic-row{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:6px}
+.ic-item-label{font-family:var(--mono);font-size:9px;color:var(--ink3);
+  letter-spacing:0.06em;text-transform:uppercase;margin-bottom:3px}
+.ic-item-text{font-size:12px;color:var(--ink2);line-height:1.6;font-weight:300}
+.ic-mgmt{font-size:12px;color:var(--ink);font-weight:500;
+  background:var(--surface);border-radius:6px;padding:8px 10px;margin-top:6px}
+.ic-uganda{font-size:11px;color:var(--ink2);margin-top:5px;font-style:italic}
+
+.pearls-list{list-style:none;padding:0}
+.pearls-list li{display:flex;gap:8px;align-items:flex-start;
+  padding:8px 0;border-bottom:1px solid var(--border);
+  font-size:13px;color:var(--ink2);line-height:1.6;font-weight:300}
+.pearls-list li:last-child{border-bottom:none}
+.pearls-list li::before{content:'💡';font-size:13px;flex-shrink:0;margin-top:1px}
+
+.no-interaction{background:var(--minor-bg);border:1px solid var(--minor-border);
+  border-radius:var(--r);padding:1rem;font-size:13px;color:var(--safe);font-weight:400}
+
+.reset-btn{background:transparent;border:1px solid var(--border2);border-radius:var(--r);
+  padding:10px;font-family:var(--sans);font-size:12px;color:var(--ink2);
+  cursor:pointer;width:100%;margin-top:16px;transition:all .15s;font-weight:400}
+.reset-btn:hover{background:var(--surface);color:var(--ink)}
+
+@keyframes up{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+@media(max-width:600px){.ic-row{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <span class="logo-pill">Rx</span>
+    <span class="logo-text">DrugCheck Uganda</span>
+  </div>
+  <span class="header-note">Uganda Essential Drugs List</span>
+</header>
+
+<main>
+  <h1 class="page-title">Drug interaction checker</h1>
+  <p class="page-sub">Enter the drugs your patient is taking. Get a safety assessment, interaction details, and management guidance — based on the Uganda EDL and East African prescribing practice.</p>
+
+  <div class="input-zone">
+    <div class="zone-label">Drugs to check</div>
+    <div class="drug-inputs" id="drug-inputs">
+      <div class="drug-row">
+        <input class="drug-input" type="text" placeholder="Drug 1 e.g. Efavirenz" />
+        <button class="remove-btn" onclick="removeRow(this)" title="Remove">×</button>
+      </div>
+      <div class="drug-row">
+        <input class="drug-input" type="text" placeholder="Drug 2 e.g. Rifampicin" />
+        <button class="remove-btn" onclick="removeRow(this)" title="Remove">×</button>
+      </div>
+    </div>
+
+    <div class="zone-actions">
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <button class="add-drug-btn" onclick="addRow()">+ Add drug</button>
+        <div class="presets-row">
+          <button class="preset-btn" onclick="loadPreset('arv-tb')">ARV + TB</button>
+          <button class="preset-btn" onclick="loadPreset('htn')">Hypertension</button>
+          <button class="preset-btn" onclick="loadPreset('malaria')">Malaria</button>
+          <button class="preset-btn" onclick="loadPreset('pain')">Pain regimen</button>
+        </div>
+      </div>
+      <button class="check-btn" id="check-btn" onclick="runCheck()">
+        <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2 7l3.5 3.5L12 3" stroke="white" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        Check interactions
+      </button>
+    </div>
+  </div>
+
+  <div class="loading" id="loading">
+    <div class="spinner"></div>
+    <p>Checking interactions against Uganda EDL…</p>
+  </div>
+
+  <div class="results" id="results">
+    <div class="safety-banner" id="safety-banner">
+      <div class="safety-icon" id="safety-icon"></div>
+      <div class="safety-main">
+        <div class="safety-verdict" id="safety-verdict"></div>
+        <div class="safety-summary" id="safety-summary"></div>
+      </div>
+    </div>
+
+    <div class="section-title">Drug profiles</div>
+    <div class="drug-cards" id="drug-cards"></div>
+
+    <div id="interactions-section">
+      <div class="section-title">Interactions found</div>
+      <div id="interactions-list"></div>
+    </div>
+
+    <div class="section-title">Clinical pearls</div>
+    <ul class="pearls-list" id="pearls-list"></ul>
+
+    <button class="reset-btn" onclick="resetForm()">← Check different drugs</button>
+  </div>
+</main>
+
+<script>
+const PRESETS = {
+  'arv-tb': ['Efavirenz', 'Lamivudine', 'Tenofovir', 'Rifampicin', 'Pyrazinamide'],
+  'htn': ['Amlodipine', 'Lisinopril', 'Hydrochlorothiazide', 'Atenolol'],
+  'malaria': ['Artemether-lumefantrine', 'Quinine', 'Paracetamol'],
+  'pain': ['Ibuprofen', 'Diclofenac', 'Tramadol', 'Paracetamol']
+};
+
+function addRow() {
+  const container = document.getElementById('drug-inputs');
+  const count = container.children.length + 1;
+  const row = document.createElement('div');
+  row.className = 'drug-row';
+  row.innerHTML = `<input class="drug-input" type="text" placeholder="Drug ${count}" />
+    <button class="remove-btn" onclick="removeRow(this)" title="Remove">×</button>`;
+  container.appendChild(row);
+  row.querySelector('input').focus();
+}
+
+function removeRow(btn) {
+  const container = document.getElementById('drug-inputs');
+  if (container.children.length <= 1) return;
+  btn.closest('.drug-row').remove();
+}
+
+function loadPreset(key) {
+  const drugs = PRESETS[key];
+  const container = document.getElementById('drug-inputs');
+  container.innerHTML = '';
+  drugs.forEach((d, i) => {
+    const row = document.createElement('div');
+    row.className = 'drug-row';
+    row.innerHTML = `<input class="drug-input" type="text" value="${d}" placeholder="Drug ${i+1}" />
+      <button class="remove-btn" onclick="removeRow(this)" title="Remove">×</button>`;
+    container.appendChild(row);
+  });
+}
+
+function getDrugs() {
+  return Array.from(document.querySelectorAll('.drug-input'))
+    .map(i => i.value.trim()).filter(Boolean);
+}
+
+function runCheck() {
+  const drugs = getDrugs();
+  if (!drugs.length) { alert('Please enter at least one drug.'); return; }
+
+  document.getElementById('check-btn').disabled = true;
+  document.getElementById('results').classList.remove('show');
+  document.getElementById('loading').classList.add('show');
+
+  fetch('/check', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({drugs})
+  })
+  .then(async res => {
+    if (!res.ok) { const e = await res.json().catch(()=>({})); alert(e.detail||'Error'); return; }
+    const data = await res.json();
+    renderResults(data);
+    document.getElementById('loading').classList.remove('show');
+    document.getElementById('results').classList.add('show');
+  })
+  .catch(() => alert('Could not reach server.'))
+  .finally(() => {
+    document.getElementById('check-btn').disabled = false;
+    document.getElementById('loading').classList.remove('show');
+  });
+}
+
+function renderResults(d) {
+  // Safety banner
+  const safeMap = {
+    safe:    {cls:'sb-safe safety-safe',    icon:'✓', iconCls:'si-safe',    verdict:'No significant interactions'},
+    caution: {cls:'sb-caution safety-caution', icon:'!', iconCls:'si-caution', verdict:'Use with caution'},
+    avoid:   {cls:'sb-avoid safety-avoid',  icon:'✕', iconCls:'si-avoid',  verdict:'Interaction — review urgently'}
+  };
+  const sm = safeMap[d.overallSafety] || safeMap.safe;
+  document.getElementById('safety-banner').className = `safety-banner ${sm.cls}`;
+  document.getElementById('safety-icon').className = `safety-icon ${sm.iconCls}`;
+  document.getElementById('safety-icon').innerHTML = `<span style="font-size:18px;font-weight:600">${sm.icon}</span>`;
+  document.getElementById('safety-verdict').textContent = sm.verdict;
+  document.getElementById('safety-summary').textContent = d.overallSummary;
+
+  // Drug profiles
+  document.getElementById('drug-cards').innerHTML = d.drugProfiles.map(p => `
+    <div class="drug-card">
+      <div class="dc-name">${p.name}</div>
+      <div class="dc-class">${p.drugClass}</div>
+      <span class="dc-edl ${p.onUgandaEDL ? 'edl-yes':'edl-no'}">${p.onUgandaEDL ? '✓ Uganda EDL':'Not on EDL'}</span>
+      <ul class="dc-uses">${p.commonUses.map(u=>`<li>${u}</li>`).join('')}</ul>
+      <div class="dc-monitoring">${p.keyMonitoring}</div>
+    </div>`).join('');
+
+  // Interactions
+  const intEl = document.getElementById('interactions-list');
+  if (!d.interactions || d.interactions.length === 0) {
+    intEl.innerHTML = `<div class="no-interaction">${d.noInteractionNote || 'No significant interactions identified.'}</div>`;
+  } else {
+    intEl.innerHTML = d.interactions.map(ix => `
+      <div class="interaction-card ic-${ix.severity}">
+        <div class="ic-header">
+          <span class="drugs-label">${ix.drug1}</span>
+          <span class="drugs-sep">+</span>
+          <span class="drugs-label">${ix.drug2}</span>
+          <span class="severity-badge sb-${ix.severity}">${ix.severity}</span>
+        </div>
+        <div class="ic-row">
+          <div><div class="ic-item-label">Mechanism</div><div class="ic-item-text">${ix.mechanism}</div></div>
+          <div><div class="ic-item-label">Clinical effect</div><div class="ic-item-text">${ix.clinicalEffect}</div></div>
+        </div>
+        <div class="ic-mgmt">Management: ${ix.management}</div>
+        <div class="ic-uganda">${ix.ugandaRelevance}</div>
+      </div>`).join('');
+  }
+
+  // Pearls
+  document.getElementById('pearls-list').innerHTML = d.clinicalPearls
+    .map(p => `<li>${p}</li>`).join('');
+}
+
+function resetForm() {
+  document.getElementById('results').classList.remove('show');
+  window.scrollTo({top:0, behavior:'smooth'});
+}
+</script>
+</body>
+</html>
